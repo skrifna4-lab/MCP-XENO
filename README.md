@@ -10,6 +10,7 @@ Servidor MCP local en Python para enviar Luau al cliente Roblox mediante un ejec
 2. Descarga Xeno desde la [fuente oficial indicada por su distribuidor](https://www.xeno.now/). Guarda el ejecutable **fuera del repositorio**. Este proyecto no lo incluye ni lo actualiza.
 3. Abre Xeno, inicia Roblox y usa **Attach** para adjuntar el cliente. El adaptador Xeno espera su API local en `localhost:3110` y la ruta de ejecución `/o`.
 4. Copia el bloque de `client/codex.toml.example` a la configuración de tu IA, o usa `client/desktop-mcp.json.example` si acepta ese formato. Sustituye `C:\RUTA\A\MCP-XENO` por la ruta absoluta local. La IA arranca `server/mcp_server.py` por `stdio`.
+   Para usar Codex, Claude Code, Gemini CLI o conectar también MCP-DEX en la misma IA, lee [la guía del cliente IA](client/CONEXION-IA.md).
 5. Llama `executor_status`, `list_roblox_clients` y `get_local_player(pid)`. Para enviar Luau, usa `execute_luau(pid, script)`. Un resultado `accepted_by_xeno` no demuestra que el código haya terminado dentro de Roblox.
 
 ## Actualizaciones y otros ejecutores
