@@ -1,0 +1,3 @@
+[mcp_servers.executor-local]
+command = 'python'
+args = ['C:\RUTA\A\MCP-XENO\server\mcp_server.py']

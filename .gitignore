@@ -1,0 +1,28 @@
+# Descargas y ejecutables externos
+*.exe
+*.dll
+*.msi
+*.zip
+*.7z
+
+# Datos y configuración local
+.env
+.env.*
+!.env.example
+workspace/
+private/
+*.json.tmp
+*.log
+
+# Python y editores
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
