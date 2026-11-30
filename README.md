@@ -13,6 +13,16 @@ Servidor MCP local en Python para enviar Luau al cliente Roblox mediante un ejec
    Para usar Codex, Claude Code, Gemini CLI o conectar también MCP-DEX en la misma IA, lee [la guía del cliente IA](client/CONEXION-IA.md).
 5. Llama `executor_status`, `list_roblox_clients` y `get_local_player(pid)`. Para enviar Luau, usa `execute_luau(pid, script)`. Un resultado `accepted_by_xeno` no demuestra que el código haya terminado dentro de Roblox.
 
+## Flujo completo desde la IA
+
+La IA es el cliente MCP y arranca `server/mcp_server.py` en la misma PC. Xeno abre su propio puerto local; **MCP-XENO no crea una URL pública ni pide una contraseña**. El orden de trabajo es: abrir Xeno → adjuntar Roblox → consultar `executor_status` → elegir PID con `list_roblox_clients` → confirmar `get_local_player(pid)` → enviar código.
+
+Si necesitas conocer el resultado de un fragmento Luau, usa `execute_luau_observed(pid, script)`. El servidor genera automáticamente un código de supervisión con una marca única, lo envía a Xeno, espera una respuesta temporal mediante `writefile` y devuelve el primer valor o el error. Por ejemplo, `return game.PlaceId` devuelve el ID observado desde Roblox. Para un script persistente usa `execute_luau` y comprueba su efecto después; una aceptación HTTP no equivale a una ejecución verificada.
+
+La [skill MCP-XENO](client/skills/mcp-xeno/SKILL.md) enseña este flujo a la IA. Copia la carpeta `client/skills/mcp-xeno/` a la carpeta de skills de tu cliente (por ejemplo, `.agents/skills/` en Codex o `.claude/skills/` en Claude Code); Gemini CLI también puede instalar una skill desde un directorio local. La skill guía el uso de las herramientas: **no sustituye** la configuración MCP de `client/`.
+
+Si quieres probar un script existente y aún no se lo has dado a la IA, pásale el **código Luau completo**. No necesita el token de Dex para usar Xeno. Para usar ambos MCP en la misma IA, añade la segunda conexión según [la guía de cliente](client/CONEXION-IA.md).
+
 ## Actualizaciones y otros ejecutores
 
 Cuando Xeno publique una versión nueva, descárgala desde [xeno.now](https://www.xeno.now/), reemplaza tu copia local, abre y adjunta de nuevo. Ejecuta `check_executor_protocol` y una prueba inocua antes de continuar. Si cambian el puerto o la ruta, configura `XENO_PORT` y `XENO_PATH`; si cambia el protocolo, actualiza solo `server/adapters/xeno.py`.

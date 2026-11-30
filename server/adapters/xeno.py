@@ -185,24 +185,36 @@ class XenoBridge:
         if not sent["ok"]:
             return {"ok": False, "stage": "send", "details": sent}
 
-        deadline = time.monotonic() + max(0.1, min(float(timeout_seconds), 15.0))
+        data = self._read_nonce_reply(reply_path, nonce, timeout_seconds)
+        if data is not None:
+            if not data.get("found"):
+                return {"ok": False, "stage": "lua", "error": "LocalPlayer aún no está disponible.", "pid": pid}
+            return {
+                "ok": True,
+                "pid": pid,
+                "username": data.get("username"),
+                "display_name": data.get("display_name"),
+                "user_id": data.get("user_id"),
+                "place_id": data.get("place_id"),
+                "source": "Roblox LocalPlayer via Xeno writefile",
+            }
+        return {
+            "ok": False,
+            "stage": "reply_timeout",
+            "pid": pid,
+            "error": "Xeno aceptó el script, pero no apareció la respuesta en workspace. Comprueba que el cliente esté adjuntado y que writefile funcione.",
+        }
+
+    @staticmethod
+    def _read_nonce_reply(reply_path: Path, nonce: str, timeout_seconds: float) -> dict | None:
+        deadline = time.monotonic() + max(0.1, min(float(timeout_seconds), 30.0))
         try:
             while time.monotonic() < deadline:
                 try:
                     if reply_path.is_file() and reply_path.stat().st_size <= 4096:
                         data = json.loads(reply_path.read_text(encoding="utf-8"))
                         if data.get("nonce") == nonce:
-                            if not data.get("found"):
-                                return {"ok": False, "stage": "lua", "error": "LocalPlayer aún no está disponible.", "pid": pid}
-                            return {
-                                "ok": True,
-                                "pid": pid,
-                                "username": data.get("username"),
-                                "display_name": data.get("display_name"),
-                                "user_id": data.get("user_id"),
-                                "place_id": data.get("place_id"),
-                                "source": "Roblox LocalPlayer via Xeno writefile",
-                            }
+                            return data
                 except (OSError, UnicodeError, json.JSONDecodeError):
                     pass  # The executor may still be writing the reply.
                 time.sleep(0.1)
@@ -211,12 +223,51 @@ class XenoBridge:
                 reply_path.unlink(missing_ok=True)
             except OSError:
                 pass
-        return {
-            "ok": False,
-            "stage": "reply_timeout",
-            "pid": pid,
-            "error": "Xeno aceptó el script, pero no apareció la respuesta en workspace. Comprueba que el cliente esté adjuntado y que writefile funcione.",
-        }
+        return None
+
+    def execute_observed(self, pid: int, code: str, timeout_seconds: float = 10.0) -> dict:
+        """Run Luau and return its first value or error through a nonce-bound workspace reply."""
+        if not isinstance(code, str) or not code.strip():
+            return {"ok": False, "stage": "validation", "error": "El código Luau está vacío."}
+        workspace = Path(os.getenv("XENO_WORKSPACE", str(Path(os.environ["LOCALAPPDATA"]) / "Xeno" / "workspace")))
+        nonce = secrets.token_hex(16)
+        filename = f"xeno_mcp_result_{nonce}.json"
+        reply_path = workspace / filename
+        source = json.dumps(code, ensure_ascii=False)
+        script = (
+            'local HttpService = game:GetService("HttpService")\n'
+            f'local packet = {{nonce = "{nonce}"}}\n'
+            f'local fn, compileError = loadstring({source})\n'
+            'if not fn then\n'
+            '  packet.ok = false; packet.error = tostring(compileError):sub(1, 2048)\n'
+            'else\n'
+            '  local ok, value = pcall(fn)\n'
+            '  packet.ok = ok\n'
+            '  if ok then\n'
+            '    local kind = typeof(value)\n'
+            '    packet.value_type = kind\n'
+            '    if kind == "Instance" then packet.value = value:GetFullName()\n'
+            '    elseif kind == "string" then packet.value = value:sub(1, 2048)\n'
+            '    elseif kind == "number" and (value ~= value or value == math.huge or value == -math.huge) then packet.value = tostring(value)\n'
+            '    elseif kind == "boolean" or kind == "number" then packet.value = value\n'
+            '    elseif kind == "nil" then packet.value = "nil"\n'
+            '    else packet.value = tostring(value):sub(1, 2048) end\n'
+            '  else packet.error = tostring(value):sub(1, 2048) end\n'
+            'end\n'
+            f'writefile("{filename}", HttpService:JSONEncode(packet))\n'
+        )
+        sent = self.execute_script(pid, script)
+        if not sent["ok"]:
+            return {"ok": False, "stage": "send", "details": sent}
+        data = self._read_nonce_reply(reply_path, nonce, timeout_seconds)
+        if data is None:
+            return {"ok": False, "stage": "reply_timeout", "pid": pid,
+                    "execution_verified": False,
+                    "error": "Xeno aceptó el script, pero no hubo respuesta. Revisa writefile, el cliente adjunto o aumenta timeout_seconds."}
+        succeeded = data.get("ok") is True
+        return {"ok": succeeded, "stage": "luau_completed" if succeeded else "luau_error",
+                "pid": pid, "execution_verified": True, "value": data.get("value"),
+                "value_type": data.get("value_type"), "error": data.get("error")}
 
 
 def create_adapter() -> XenoBridge:

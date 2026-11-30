@@ -8,6 +8,6 @@ El objeto devuelto debe implementar:
 - `list_roblox_clients() -> list[dict]`: clientes seleccionables, cada uno con `pid`.
 - `execute_script(pid: int, script: str) -> dict`: entrega Luau al PID y deja claro si fue aceptado o si se verificó su ejecución.
 
-Opcionalmente puede implementar `check_protocol() -> dict` y `get_local_player(pid: int) -> dict`. El MCP responde que la capacidad no está disponible cuando faltan.
+Opcionalmente puede implementar `check_protocol() -> dict`, `get_local_player(pid: int) -> dict` y `execute_observed(pid: int, code: str, timeout_seconds: float) -> dict`. El MCP responde que la capacidad no está disponible cuando falta. `execute_observed` debe distinguir aceptación del ejecutor de una respuesta real del cliente Roblox.
 
 Para conectar también MCP-DEX, el ejecutor debe permitir que el Luau enviado use `loadstring`, `game:HttpGet` y una función HTTP tipo `request`. Esto se comprueba en el cliente Roblox; MCP-XENO no instala MCP-DEX.

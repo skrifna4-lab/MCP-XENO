@@ -2,9 +2,12 @@
 
 La propia IA es el cliente MCP. Arranca `server/mcp_server.py` por `stdio` en la **misma PC** donde Xeno está abierto. Este proyecto funciona sin MCP-DEX.
 
+La skill instalable está en `client/skills/mcp-xeno/SKILL.md`; guía la selección de PID y la verificación de resultados, pero debes registrar también el servidor MCP.
+
 ## Codex
 
 Copia `codex.toml.example` a tu configuración de Codex y sustituye la ruta por la ruta absoluta local. Reinicia Codex; después llama `executor_status`, `list_roblox_clients` y `check_executor_protocol`. Elige un PID adjunto antes de `execute_luau(pid, script)`.
+Para recibir el primer valor o error del cliente usa `execute_luau_observed(pid, script)`, que genera su propio código de supervisión.
 
 ## Claude Code y Gemini CLI
 

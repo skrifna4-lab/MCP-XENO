@@ -11,6 +11,46 @@ from adapters.xeno import MAX_SCRIPT_BYTES, XenoBridge
 
 
 class BridgeTests(unittest.TestCase):
+    def test_observed_script_returns_value_and_cleans_reply(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            reply = Path(temp_dir) / "xeno_mcp_result_abcd.json"
+
+            def accept(_bridge, pid, script):
+                self.assertEqual(pid, 1234)
+                self.assertIn('loadstring("return game.PlaceId")', script)
+                self.assertIn('writefile("xeno_mcp_result_abcd.json"', script)
+                reply.write_text(json.dumps({"nonce": "abcd", "ok": True,
+                                             "value_type": "number", "value": 99}), encoding="utf-8")
+                return {"ok": True}
+
+            with patch.dict(os.environ, {"XENO_WORKSPACE": temp_dir}), patch(
+                "adapters.xeno.secrets.token_hex", return_value="abcd"
+            ), patch.object(XenoBridge, "execute_script", accept):
+                result = XenoBridge().execute_observed(1234, "return game.PlaceId", timeout_seconds=0.2)
+
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["execution_verified"])
+            self.assertEqual(result["value"], 99)
+            self.assertFalse(reply.exists())
+
+    def test_observed_script_reports_luau_error(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            reply = Path(temp_dir) / "xeno_mcp_result_abcd.json"
+
+            def accept(_bridge, _pid, _script):
+                reply.write_text(json.dumps({"nonce": "abcd", "ok": False,
+                                             "error": "unknown variable"}), encoding="utf-8")
+                return {"ok": True}
+
+            with patch.dict(os.environ, {"XENO_WORKSPACE": temp_dir}), patch(
+                "adapters.xeno.secrets.token_hex", return_value="abcd"
+            ), patch.object(XenoBridge, "execute_script", accept):
+                result = XenoBridge().execute_observed(1234, "return missing", timeout_seconds=0.2)
+
+            self.assertEqual(result["stage"], "luau_error")
+            self.assertTrue(result["execution_verified"])
+            self.assertIn("unknown variable", result["error"])
+
     def test_local_player_reply_round_trip(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             reply = Path(temp_dir) / "xeno_mcp_player_abcd.json"

@@ -23,7 +23,7 @@ class MCPTests(unittest.TestCase):
                     await session.initialize()
                     tools = await session.list_tools()
                     names = {tool.name for tool in tools.tools}
-                    self.assertEqual(names, {"executor_status", "list_roblox_clients", "check_executor_protocol", "execute_luau", "get_local_player"})
+                    self.assertEqual(names, {"executor_status", "list_roblox_clients", "check_executor_protocol", "execute_luau", "execute_luau_observed", "get_local_player"})
                     result = await session.call_tool("executor_status")
                     self.assertFalse(result.isError)
                     payload = result.structuredContent or json.loads(result.content[0].text)

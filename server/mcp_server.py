@@ -12,7 +12,8 @@ from adapters.loader import load_adapter
 mcp = FastMCP("executor-local", instructions=(
     "Controla únicamente una sesión local de Roblox seleccionada por PID. "
     "Pide o identifica el PID antes de enviar código. "
-    "Una respuesta aceptada no demuestra que el código haya finalizado dentro del juego."
+    "Usa execute_luau_observed para recibir el primer valor o error de Luau; "
+    "execute_luau solo confirma aceptación HTTP y no demuestra que el código haya finalizado."
 ))
 adapter_name, bridge = load_adapter()
 
@@ -40,6 +41,15 @@ def check_executor_protocol() -> dict:
 def execute_luau(pid: int, script: str) -> dict:
     """Send Luau to one explicitly selected local Roblox client."""
     return bridge.execute_script(pid, script)
+
+
+@mcp.tool()
+def execute_luau_observed(pid: int, script: str, timeout_seconds: float = 10.0) -> dict:
+    """Execute Luau and wait for a nonce-bound value or error written by the client."""
+    observed = getattr(bridge, "execute_observed", None)
+    return observed(pid, script, timeout_seconds) if callable(observed) else {
+        "ok": False, "supported": False, "adapter": adapter_name
+    }
 
 
 @mcp.tool()
